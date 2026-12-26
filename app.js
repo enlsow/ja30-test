@@ -61,7 +61,7 @@ let cacheBust = 0; // 재시도할 때 저장본(캐시)을 건너뛰고 서버�
 
 // 앱 버전 — sw.js의 CACHE 번호와 같아야 한다 (배포할 때 둘 다 올림, 검사기가 비교). 홈 맨 아래에 보여 줘서
 // 휴대폰이 지금 어느 버전으로 돌고 있는지 확인할 수 있게 한다 (2026-12-20)
-const APP_VERSION = 'v128';
+const APP_VERSION = 'v129';
 // 맛보기 전용 페이지 (P1-1, 2026-12-20 확정, 30일 전체): 맛보기(taster)가 있는 일차는
 //  수업 마지막 단계 → (완료 기록 저장) → 맛보기 페이지 → "결과 보기" → 완료 화면. 맛보기는 점수·복습·진행 숫자와 무관
 const tasterPaged = (day) => !!day && !!day.taster;
@@ -92,10 +92,15 @@ const WRJ = true, SPX = true, KRX = true, WBX = true;
 const PAY = S107('pay');
 const PAY_FREE_DAYS = 7; // 30일 과정 무료: 1~7일차
 const PAY_PRICE = { list: 6900, launch: 3900 }; // 정상가·출시 할인 (월)
-const PAY_AD_MAX = 3; // 완료 화면에서 넘어갈 때 광고 자리: 하루 최대 횟수 (원칙 2~3회 중 3으로 샘플)
+const PAY_AD_MAX = 2; // 완료 화면에서 넘어갈 때 광고 자리: 하루 최대 2회 (2026-12-27 확정)
+// 테스터(참가 코드로 테스트에 동의한 사람)는 잠금·광고 없이 전부 (12-27 A안). 테스트가 끝나는 날이 지나면 저절로 끝난다.
+// ※ 유료 출시 뒤에는 서버에서 확인하는 방식으로 바꿔야 한다 (앱 파일이 공개라 앱 안 확인은 우회할 수 있음)
+const PAY_TESTER_END = '2027-01-31'; // 테스트 끝나는 날 (이날까지 열림). 사용자 확인 필요
+const payTesterFull = () => PAY && testerOn() && localYmd() <= PAY_TESTER_END;
+const payTesterEndText = () => { const [, m, d] = PAY_TESTER_END.split('-').map(Number); return `${m}월 ${d}일`; };
 const PAY_SUB_SS = STORE_PREFIX + 'ja:paysub';
 const PAY_AD_SS = STORE_PREFIX + 'ja:payad';
-const paySub = () => PAY && sessionStorage.getItem(PAY_SUB_SS) === '1';
+const paySub = () => PAY && (sessionStorage.getItem(PAY_SUB_SS) === '1' || payTesterFull());
 const payLocked = (n) => PAY && !paySub() && n > PAY_FREE_DAYS;
 const won = (x) => `${x.toLocaleString('ko-KR')}원`;
 const OB_PREVIEW = S107('ob');
@@ -1531,6 +1536,12 @@ function renderHome() {
         hero = doneTodayCard(day);
         if (status === 'rest') { laterBtn = h('button', { class: 'h2-box h2-later', onclick: () => askOneMore(nextN) }, `${nextN}일차`, h('small', {}, '지금 열기 ›')); }
         else laterBtn = h('button', { class: 'h2-box h2-later wait', disabled: true }, `${nextN}일차`, h('small', {}, '내일 열려요'));
+      }
+      // v129 샘플(?pay): 다음 일차가 무료 구간 밖이면 아래 고정 칸도 잠금 안내로 ('지금 열기'·'내일 열려요'와 상충하지 않게)
+      if (payLocked(nextN)) {
+        const go = () => renderPaywall(nextN);
+        if (status === 'open') mainBtn = h('button', { class: 'h2-box solid h2-start', onclick: go }, `${nextN}일차 · 구독하면 열려요`, h('small', {}, '안내 ›'));
+        else laterBtn = h('button', { class: 'h2-box h2-later', onclick: go }, `${nextN}일차`, h('small', {}, '구독하면 열려요 ›'));
       }
     }
   }
@@ -3481,10 +3492,13 @@ async function myWipe() {
   location.replace(location.pathname); // 새로 연 것처럼 홈에서 다시 시작 (샘플 주소는 떼고, 샘플 켜짐은 탭 안에서 유지)
 }
 // ───────── v128 샘플(?pay) 화면: 잠금 안내 · 구독 안내 · 레벨 목록 한 줄 · 광고 자리 ─────────
+// 가격 한 덩어리: 구독은 하나. 정상가 월 6,900원을 출시 할인으로 월 3,900원. 어느 쪽이든 30일 과정부터 N1까지 전부
 const payPriceLine = () => h('div', { class: 'pay-price' },
-  h('b', { class: 'pay-now' }, `월 ${won(PAY_PRICE.launch)}`),
-  h('span', { class: 'pay-tag' }, '출시 할인'),
-  h('s', { class: 'pay-list' }, `정상가 월 ${won(PAY_PRICE.list)}`));
+  h('div', { class: 'pay-price-what' }, '구독 하나 · 30일 과정부터 N1까지 전부'),
+  h('div', { class: 'pay-price-row' },
+    h('b', { class: 'pay-now' }, `월 ${won(PAY_PRICE.launch)}`),
+    h('span', { class: 'pay-tag' }, '출시 할인')),
+  h('div', { class: 'pay-list' }, h('s', {}, `정상가 월 ${won(PAY_PRICE.list)}`), ' → 출시 할인 중에는 월 ', won(PAY_PRICE.launch)));
 
 function renderPaywall(n, fromPop) {
   session = null;
@@ -3498,13 +3512,13 @@ function renderPaywall(n, fromPop) {
       h('button', { class: 'close', 'aria-label': '뒤로', onclick: () => history.back() }, '‹'),
       h('b', { class: 'screen-title' }, '구독')),
     h('section', { class: 'pay-head' },
-      h('div', { class: 'h2-label' }, `${n}일차 · ${day ? day.title : ''}`),
+      h('div', { class: 'pay-kicker' }, `${n}일차 · ${day ? day.title : ''}`),
       h('h1', { class: 'pay-title' }, `${PAY_FREE_DAYS + 1}일차부터는 구독하면 열려요`),
       h('p', { class: 'pay-sub-text' }, `1~${PAY_FREE_DAYS}일차는 무료예요. 남은 ${left}일(${PAY_FREE_DAYS + 1}~${days.length}일차)은 구독하면 이어서 할 수 있어요.`)),
     payPriceLine(),
     h('ul', { class: 'pay-keep' },
-      h('li', {}, h('b', {}, '구독 안 해도 계속 쓸 수 있어요 '), '복습 · 단어장 · 가나표 · 학습 기록 · 1~7일차 다시 하기'),
-      h('li', {}, h('b', {}, '진도는 그대로예요 '), '구독하면 지금 기록에서 바로 이어져요.')),
+      h('li', {}, h('b', {}, '구독 안 해도 계속 쓸 수 있어요 '), `복습 · 단어장 · 가나표 · 학습 기록 · 1~${PAY_FREE_DAYS}일차 다시 하기 · 통과 테스트`),
+      h('li', {}, h('b', {}, '진도는 그대로예요 '), '끝낸 일차는 잠기지 않고, 구독하면 지금 기록에서 바로 이어져요.')),
     h('div', { class: 'stage-btns' },
       h('button', { class: 'btn', onclick: () => renderSubscribe() }, '구독 안내 보기'),
       h('button', { class: 'btn secondary', onclick: () => startPractice() }, '복습하기')),
@@ -3516,9 +3530,10 @@ function renderSubscribe(fromPop) {
   stopAudio();
   if (!fromPop) pushScreen({ screen: 'subscribe' });
   const sub = paySub();
+  const viaTester = payTesterFull();
   const toggle = () => {
-    if (sub) sessionStorage.removeItem(PAY_SUB_SS); else sessionStorage.setItem(PAY_SUB_SS, '1');
-    toast(sub ? '샘플: 무료 상태로 돌아왔어요' : '샘플: 구독한 상태예요. 잠금과 광고 자리가 사라져요');
+    if (sessionStorage.getItem(PAY_SUB_SS) === '1') sessionStorage.removeItem(PAY_SUB_SS); else sessionStorage.setItem(PAY_SUB_SS, '1');
+    toast(paySub() ? '샘플: 구독한 상태예요. 잠금과 광고 자리가 사라져요' : '샘플: 무료 상태로 돌아왔어요');
     renderSubscribe(true);
   };
   render(
@@ -3526,32 +3541,30 @@ function renderSubscribe(fromPop) {
       h('button', { class: 'close', 'aria-label': '뒤로', onclick: () => history.back() }, '‹'),
       h('b', { class: 'screen-title' }, '구독')),
     h('section', { class: 'pay-head' },
-      h('div', { class: 'h2-label' }, sub ? '구독 중 (샘플)' : '구독 하나로 전부'),
+      sub ? h('div', { class: 'pay-kicker' }, h('span', { class: 'pay-tag' }, viaTester ? `테스트 참가 중 · ${payTesterEndText()}까지 전부 열림` : '구독 중 (샘플)')) : null,
       h('h1', { class: 'pay-title' }, '30일 과정부터 N1까지, 구독 하나'),
-      h('p', { class: 'pay-sub-text' }, '레벨마다 따로 사지 않아요. 지금 있는 30일 과정과 앞으로 나올 N5·N4·N3·N2·N1이 모두 들어 있어요.')),
-    h('table', { class: 'pay-table' },
-      h('tbody', {},
-        h('tr', {}, h('th', {}, '월 구독'), h('td', {}, h('b', { class: 'pay-now' }, `월 ${won(PAY_PRICE.launch)}`), ' ', h('span', { class: 'pay-tag' }, '출시 할인'), h('br'), h('s', { class: 'pay-list' }, `정상가 월 ${won(PAY_PRICE.list)}`))),
-        h('tr', {}, h('th', {}, '연간'), h('td', { class: 'muted' }, '가격 정하는 중이에요')))),
+      h('p', { class: 'pay-sub-text' }, '레벨마다 따로 사지 않아요. 지금 있는 30일 과정과, 준비 중인 N5·N4·N3·N2·N1이 열리면 모두 같은 구독에 들어가요.')),
+    payPriceLine(),
+    h('p', { class: 'pay-year' }, h('b', {}, '연간 결제 '), h('span', { class: 'muted' }, '가격 정하는 중이에요')),
     h('table', { class: 'pay-table pay-cmp' },
       h('thead', {}, h('tr', {}, h('th', {}), h('th', {}, '무료'), h('th', {}, '구독'))),
       h('tbody', {},
-        h('tr', {}, h('th', {}, '30일 과정'), h('td', {}, '1~7일차'), h('td', {}, '30일 전부')),
-        h('tr', {}, h('th', {}, 'N5·N4 등 레벨'), h('td', {}, '레벨마다 첫 단원 몇 개'), h('td', {}, '전부')),
+        h('tr', {}, h('th', {}, '30일 과정'), h('td', {}, `1~${PAY_FREE_DAYS}일차`), h('td', {}, '30일 전부')),
+        h('tr', {}, h('th', {}, 'N5~N1 (준비 중)'), h('td', {}, '열리면 레벨마다 첫 단원 몇 개'), h('td', {}, '열리면 전부')),
+        h('tr', {}, h('th', {}, '통과 테스트'), h('td', {}, '누구나'), h('td', {}, '누구나')),
         h('tr', {}, h('th', {}, '복습·단어장·가나표·학습 기록'), h('td', {}, '계속 써요'), h('td', {}, '계속 써요')),
         h('tr', {}, h('th', {}, '광고'), h('td', {}, `수업 끝나고 넘어갈 때만, 하루 ${PAY_AD_MAX}번까지`), h('td', {}, '없음')))),
-    h('button', { class: 'btn big', disabled: true }, sub ? '구독 중이에요' : `월 ${won(PAY_PRICE.launch)}으로 구독하기`),
+    h('button', { class: 'btn big', disabled: true }, sub ? '전부 열려 있어요' : `월 ${won(PAY_PRICE.launch)}으로 구독하기`),
     h('p', { class: 'small muted' }, '샘플이라 결제는 연결하지 않았어요. 아래 버튼으로 구독한 상태를 미리 볼 수 있어요.'),
-    h('button', { class: 'btn secondary', onclick: toggle }, sub ? '샘플: 무료 상태로 돌아가기' : '샘플: 구독한 상태로 보기'));
+    viaTester ? null : h('button', { class: 'btn secondary', onclick: toggle }, sub ? '샘플: 무료 상태로 돌아가기' : '샘플: 구독한 상태로 보기'));
 }
 
-// [단계] 목록 카드 안 한 줄: 레벨별 무료 맛보기와 잠금
+// [단계] 목록 카드 안 한 줄: 레벨별 무료 맛보기와 잠금. 준비 중인 레벨은 '열리면 구독에 포함'으로 (없는 콘텐츠를 여는 것처럼 읽히지 않게)
 function payStageLine(s) {
-  if (paySub()) return h('div', { class: 'pay-line' }, h('span', { class: 'pay-tag' }, '구독 중'), ' 잠금 없이 전부 열려요');
-  if (s.id === 's0') return h('div', { class: 'pay-line' }, h('span', { class: 'pay-tag' }, '무료'), ` 1~${PAY_FREE_DAYS}일차  `, h('span', { class: 'pay-tag lock' }, '구독'), ` ${PAY_FREE_DAYS + 1}~30일차`);
-  return h('div', { class: 'pay-line' },
-    h('span', { class: 'pay-tag' }, '무료'), ' 첫 단원 3~5개 (테스트 없이)  ',
-    h('span', { class: 'pay-tag lock' }, '구독'), ' 나머지 · 앞 단계 통과 테스트 후');
+  const ready = s.status === 'ready' && s.courses.length > 0;
+  if (!ready) return h('div', { class: 'pay-line' }, '준비 중 · 열리면 구독에 포함돼요', paySub() ? null : ' · 첫 단원 몇 개는 테스트 없이 무료 맛보기');
+  if (paySub()) return h('div', { class: 'pay-line' }, h('span', { class: 'pay-tag' }, '전부 열림'), ` 1~${days.length}일차 · 통과 테스트 무료`);
+  return h('div', { class: 'pay-line' }, h('span', { class: 'pay-tag' }, '무료'), ` 1~${PAY_FREE_DAYS}일차 · 통과 테스트  `, h('span', { class: 'pay-tag lock' }, '구독'), ` ${PAY_FREE_DAYS + 1}~${days.length}일차`);
 }
 
 // 수업 완료 화면 아래 버튼(다음 일차 · 진도판으로)을 누를 때 광고 자리를 한 번 보여 준다. 무료 사용자만, 하루 PAY_AD_MAX번까지

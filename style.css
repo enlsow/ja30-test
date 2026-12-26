@@ -1666,10 +1666,7 @@ body .step > .step > .pool.c1:has(> :nth-child(6)) .tile { min-height: 46px; } /
 .fb-go small { font-size: 13px; font-weight: 400; }
 .fb-note { margin: 4px 0 0; font-size: 13px; font-weight: 700; }
 /* v128 샘플(?pay): 잠금 안내·구독 안내·광고 자리 — 먹색·종이색·인주 빨강만, 먹선으로 나눈다 */
-.pay-head { margin: 6px 0 10px; padding-bottom: 10px; border-bottom: 3px solid var(--ink); }
-.pay-title { margin: 4px 0 6px; font-family: "HomeBrushKo", cursive; font-weight: 400; font-size: clamp(28px, 8.4vw, 36px); line-height: 1.15; color: var(--ink); }
 .pay-sub-text { margin: 0; font-size: 15px; line-height: 1.5; }
-.pay-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 10px 0; }
 .pay-now { font-family: var(--mincho); font-size: 30px; font-weight: 800; color: var(--ink); }
 .pay-tag { display: inline-block; padding: 1px 6px; border: 1.5px solid var(--seal); color: var(--seal); font-size: 12px; font-weight: 800; }
 .pay-tag.lock { border-color: var(--ink); color: var(--ink); }
@@ -1688,3 +1685,12 @@ body .step > .step > .pool.c1:has(> :nth-child(6)) .tile { min-height: 46px; } /
 .pay-ad-slot { display: grid; place-items: center; gap: 4px; min-height: 160px; margin-bottom: 10px; border: 2px dashed var(--ink-45); text-align: center; }
 .pay-ad-slot b { font-size: 18px; }
 .pay-cmp td:last-child { width: 22%; }
+/* v129: 제목 겹침 고침 — 붓글씨 제목은 줄 간격을 넉넉히, 위 작은 줄과 띄운다. 가격은 한 덩어리 */
+.pay-head { margin: 6px 0 12px; padding-bottom: 12px; border-bottom: 3px solid var(--ink); }
+.pay-kicker { display: block; margin: 0 0 10px; font-size: 13px; font-weight: 800; color: var(--seal); line-height: 1.5; }
+.pay-title { margin: 0 0 10px; font-family: "HomeBrushKo", cursive; font-weight: 400; font-size: clamp(26px, 7.6vw, 32px); line-height: 1.45; color: var(--ink); word-break: keep-all; }
+.pay-price { margin: 10px 0 12px; padding: 10px 0 12px; border-bottom: 1px solid var(--ink); }
+.pay-price-what { font-size: 14px; font-weight: 800; }
+.pay-price-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0 2px; }
+.pay-price .pay-list { font-size: 13px; }
+.pay-year { margin: 0 0 6px; font-size: 14px; }
