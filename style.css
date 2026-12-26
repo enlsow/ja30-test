@@ -1665,3 +1665,26 @@ body .step > .step > .pool.c1:has(> :nth-child(6)) .tile { min-height: 46px; } /
 .fb-box { margin: 4px 0 8px; }
 .fb-go small { font-size: 13px; font-weight: 400; }
 .fb-note { margin: 4px 0 0; font-size: 13px; font-weight: 700; }
+/* v128 샘플(?pay): 잠금 안내·구독 안내·광고 자리 — 먹색·종이색·인주 빨강만, 먹선으로 나눈다 */
+.pay-head { margin: 6px 0 10px; padding-bottom: 10px; border-bottom: 3px solid var(--ink); }
+.pay-title { margin: 4px 0 6px; font-family: "HomeBrushKo", cursive; font-weight: 400; font-size: clamp(28px, 8.4vw, 36px); line-height: 1.15; color: var(--ink); }
+.pay-sub-text { margin: 0; font-size: 15px; line-height: 1.5; }
+.pay-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 10px 0; }
+.pay-now { font-family: var(--mincho); font-size: 30px; font-weight: 800; color: var(--ink); }
+.pay-tag { display: inline-block; padding: 1px 6px; border: 1.5px solid var(--seal); color: var(--seal); font-size: 12px; font-weight: 800; }
+.pay-tag.lock { border-color: var(--ink); color: var(--ink); }
+.pay-list { font-size: 13px; color: var(--ink-88); }
+.pay-keep { list-style: none; margin: 8px 0 14px; padding: 0; border-top: 1px solid var(--ink); }
+.pay-keep li { padding: 9px 0; border-bottom: 1px solid var(--ink); font-size: 14px; line-height: 1.5; }
+.pay-table { width: 100%; margin: 8px 0 14px; border-collapse: collapse; font-size: 14px; }
+.pay-table th, .pay-table td { padding: 9px 6px; border-bottom: 1px solid var(--ink); text-align: left; vertical-align: top; }
+.pay-table tbody th { width: 34%; font-weight: 800; }
+.pay-cmp thead th { border-bottom: 3px solid var(--ink); font-size: 13px; }
+.pay-cmp td:last-child { font-weight: 700; }
+.pay-line { margin-top: 6px; font-size: 13px; line-height: 1.9; }
+.pay-sub-go { width: 100%; }
+.h2-c.pay-lock .n { color: var(--ink-45); }
+.h2-c.pay-lock .tg { color: var(--seal); }
+.pay-ad-slot { display: grid; place-items: center; gap: 4px; min-height: 160px; margin-bottom: 10px; border: 2px dashed var(--ink-45); text-align: center; }
+.pay-ad-slot b { font-size: 18px; }
+.pay-cmp td:last-child { width: 22%; }
