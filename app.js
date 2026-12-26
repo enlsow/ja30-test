@@ -61,7 +61,7 @@ let cacheBust = 0; // 재시도할 때 저장본(캐시)을 건너뛰고 서버�
 
 // 앱 버전 — sw.js의 CACHE 번호와 같아야 한다 (배포할 때 둘 다 올림, 검사기가 비교). 홈 맨 아래에 보여 줘서
 // 휴대폰이 지금 어느 버전으로 돌고 있는지 확인할 수 있게 한다 (2026-12-20)
-const APP_VERSION = 'v130';
+const APP_VERSION = 'v131';
 // 맛보기 전용 페이지 (P1-1, 2026-12-20 확정, 30일 전체): 맛보기(taster)가 있는 일차는
 //  수업 마지막 단계 → (완료 기록 저장) → 맛보기 페이지 → "결과 보기" → 완료 화면. 맛보기는 점수·복습·진행 숫자와 무관
 const tasterPaged = (day) => !!day && !!day.taster;
@@ -95,13 +95,21 @@ const PAY_PRICE = { list: 6900, launch: 3900 }; // 정상가·출시 할인 (월
 const PAY_AD_MAX = 2; // 완료 화면에서 넘어갈 때 광고 자리: 하루 최대 2회 (2026-12-27 확정)
 // 테스터(참가 코드로 테스트에 동의한 사람)는 잠금·광고 없이 전부 (12-27 A안). 테스트가 끝나는 날이 지나면 저절로 끝난다.
 // ※ 유료 출시 뒤에는 서버에서 확인하는 방식으로 바꿔야 한다 (앱 파일이 공개라 앱 안 확인은 우회할 수 있음)
-const PAY_TESTER_END = '2027-01-12'; // 테스트 끝나는 날 (이날까지 열림). 2026-12-27 사용자 지정 '우선 1월 12일'
-const payTesterFull = () => PAY && testerOn() && localYmd() <= PAY_TESTER_END;
+const PAY_TESTER_END = '2027-01-12'; // 테스트 끝나는 날 (이날까지 열림). 2026-12-27 확정 — 테스트는 짧게, 연장 전제로 바꾸지 않음
+// v131: 테스트 참가자 미리보기 (샘플만). 참가 코드·동의·기록 전송 없이 '참가 중' 화면만 본다. ?pay&paytester 로 켜고, ?paydate=YYYY-MM-DD 로 날짜를 바꿔 끝나는 날을 확인
+const PAY_TESTER_SS = STORE_PREFIX + 'ja:paytester';
+if (PAY && P0_PARAMS.has('paytester')) sessionStorage.setItem(PAY_TESTER_SS, '1');
+const payTesterSim = () => PAY && sessionStorage.getItem(PAY_TESTER_SS) === '1';
+const payToday = () => { const d = P0_PARAMS.get('paydate') || ''; return PAY && SAMPLE_SITE && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : localYmd(); };
+const payTesterFull = () => PAY && (testerOn() || payTesterSim()) && payToday() <= PAY_TESTER_END;
 const payTesterEndText = () => { const [, m, d] = PAY_TESTER_END.split('-').map(Number); return `${m}월 ${d}일`; };
 const PAY_SUB_SS = STORE_PREFIX + 'ja:paysub';
 const PAY_AD_SS = STORE_PREFIX + 'ja:payad';
 const paySub = () => PAY && (sessionStorage.getItem(PAY_SUB_SS) === '1' || payTesterFull());
 const payLocked = (n) => PAY && !paySub() && n > PAY_FREE_DAYS;
+// 실제로 잠금이 시작되는 일차: 무료 구간 다음 일차 중 아직 안 끝낸 첫 일차 (끝낸 일차는 뒤늦게 잠그지 않는다)
+const payFirstLocked = () => { const d = days.find((x) => payLocked(x.n) && !isDone(x.n)); return d ? d.n : null; };
+const payLockedLeft = () => days.filter((x) => payLocked(x.n) && !isDone(x.n)).length;
 const won = (x) => `${x.toLocaleString('ko-KR')}원`;
 const OB_PREVIEW = S107('ob');
 
@@ -1711,7 +1719,9 @@ function lessonCard(day) {
       f ? h('div', { class: 'cell', role: 'img', 'aria-label': `${f.big} (${f.read})` }, h('span', { lang: 'ja' }, f.big)) : null,
       h('p', { class: 'goal' }, day.goal, f ? h('span', { class: 'rd', lang: 'ja' }, f.read) : null)),
     strip ? h('div', { class: 'strip', 'aria-label': `오늘 글자: ${strip.join(' ')}` },
-      strip.map((ch) => h('span', { lang: 'ja', class: [...ch].length > 1 ? 'word' : null }, ch))) : null);
+      strip.map((ch) => h('span', { lang: 'ja', class: [...ch].length > 1 ? 'word' : null }, ch))) : null,
+    // v131 샘플(?pay): 잠긴 일차면 카드에도 아래 고정 칸과 같은 안내
+    payLocked(day.n) ? h('p', { class: 'next' }, h('b', {}, '구독하면 열려요'), ` · 1~${PAY_FREE_DAYS}일차는 무료예요`) : null);
 }
 
 // 오늘 완료 카드: 오늘 끝낸 일차와 '오늘 끝' 도장이 주인공, 다음 일차 예고는 아래 작게.
@@ -1722,14 +1732,15 @@ function doneTodayCard(next) {
   const last = doneToday[doneToday.length - 1];
   if (!last) return lessonCard(next);
   const t = ymdDate(today);
-  return h('section', { class: 'h2-lc today-done', 'aria-label': `오늘 ${last.n}일차 ${last.title}을 끝냈어요. 다음 ${next.n}일차 ${next.title}` },
+  return h('section', { class: 'h2-lc today-done', 'aria-label': `오늘 ${last.n}일차 ${last.title}을 끝냈어요. 다음 ${next.n}일차 ${next.title}${payLocked(next.n) ? ', 구독하면 열려요' : ''}` },
     h('div', { class: 'done-row' },
       h('div', { class: 'done-seal', 'aria-hidden': 'true' }, sealEl(today, last.n)),
       h('div', {},
         h('p', { class: 'kicker' }, doneToday.length > 1 ? `오늘 ${doneToday.length}개 끝` : '오늘 끝'),
         h('h2', { class: 'topic' }, h('span', { class: 'num' }, String(last.n)), '일차 ', last.title),
         h('p', { class: 'when' }, `${t.getMonth() + 1}월 ${t.getDate()}일 도장`))),
-    h('p', { class: 'next' }, h('b', {}, `다음 ${next.n}일차`), ` ${next.title} · 내일 새벽 ${rules().dayStartsAt}시에 열려요`));
+    // v131 샘플(?pay): 다음 일차가 잠겼으면 아래 고정 칸과 같은 말 ('내일 열려요' 대신)
+    h('p', { class: 'next' }, h('b', {}, `다음 ${next.n}일차`), ` ${next.title} · ${payLocked(next.n) ? '구독하면 열려요' : `내일 새벽 ${rules().dayStartsAt}시에 열려요`}`));
 }
 
 function letterCard(day, f, info, { dim } = {}) {
@@ -3294,7 +3305,7 @@ function renderSamples(fromPop) {
       item('sp', '끝낸 일차 수업이 따라 말하기 단계부터 열려요. 글자 확인을 켜고 녹음하면 목표·들린 글자가 나란히, 수업을 끝까지 하면 결과 화면에 "직접 말함 / 건너뜀".'),
       item('st', '기본 적용(v111): 배운 글자·모은 단어·끝낸 일차·연속 공부·전체 정확도와 최근 7일 정확도. 홈 가나표·단어장 버튼 아래 [학습 기록]에서도 들어가요.'),
       item('wk', '기본 적용(v111): 같은 화면 아래쪽. 최근 기록으로 약한 영역 한 줄 + 근거 숫자 + 그 영역 복습. 기록이 적으면 "기록이 쌓이면 알려드릴게요".'),
-      item('pay', 'v129 샘플: 수익 원칙 — 1~7일차 무료, 8일차부터 진도판·아래 고정 칸에 "구독" 표시·누르면 잠금 안내, [단계]에 레벨별 무료·준비 중, 구독 안내(구독 하나, 정상가 월 6,900원 → 출시 할인 월 3,900원), 완료 화면에서 넘어갈 때 광고 자리(하루 2회까지), 테스트 참가자는 전부 열림. 구독 안내 맨 아래 [샘플: 구독한 상태로 보기]로 잠금·광고가 사라지는 모습.'),
+      item('pay', 'v131 샘플: 수익 원칙 — 1~7일차 무료, 8일차부터 진도판·아래 고정 칸에 "구독" 표시·누르면 잠금 안내, [단계]에 레벨별 무료·준비 중, 구독 안내(구독 하나, 정상가 월 6,900원 → 출시 할인 월 3,900원), 완료 화면에서 넘어갈 때 광고 자리(하루 2회까지), 테스트 참가자는 1월 12일까지 전부 열림. 구독 안내 맨 아래 [샘플: 구독한 상태로 보기]·[샘플: 테스트 참가자로 보기] (주소 ?pay&paytester, 날짜 바꿔 보기 ?paydate=2027-01-13)'),
       item('fba', '기본 적용(v121): [의견 보내기] 홈 맨 아래(내 기록 버튼 밑). 누르면 구글 폼이 새 창으로 열려요.'),
       item('my', '기본 적용(v115, v126 다섯 줄): 홈 맨 아래 [내 기록과 개인정보]. 무엇이 어디 저장되는지 다섯 줄(이 기기·내 계정·브라우저 회사·구글 폼·운영자 구글 시트), 진도 파일 저장, 이 기기 기록 지우기(확인 창), 개인정보처리방침. 가져오기는 없음.')));
 }
@@ -3498,7 +3509,11 @@ const payPriceLine = () => h('div', { class: 'pay-price' },
   h('div', { class: 'pay-price-row' },
     h('b', { class: 'pay-now' }, `월 ${won(PAY_PRICE.launch)}`),
     h('span', { class: 'pay-tag' }, '출시 할인')),
-  h('div', { class: 'pay-list' }, h('s', {}, `정상가 월 ${won(PAY_PRICE.list)}`), ' → 출시 할인 중에는 월 ', won(PAY_PRICE.launch)));
+  // v131: 취소선은 글자와 겹쳐 읽기 어려워서 쓰지 않는다. 정상가는 글로만
+  h('div', { class: 'pay-list' }, `정상가 월 ${won(PAY_PRICE.list)} · 출시 할인 중에는 월 ${won(PAY_PRICE.launch)}`));
+
+// v131: 붓글씨 제목 안의 숫자·영문은 명조로 (붓글씨 글꼴에 숫자·영문이 없어 다른 글꼴로 바뀌며 겹쳐 보이던 것)
+const payTitle = (text) => h('h1', { class: 'pay-title' }, text.split(/([0-9A-Za-z~]+(?:일차|일|까지)?)/).filter(Boolean).map((t) => (/^[0-9A-Za-z~]/.test(t) ? h('span', { class: 'pay-num' }, t) : t)));
 
 function renderPaywall(n, fromPop) {
   session = null;
@@ -3506,15 +3521,18 @@ function renderPaywall(n, fromPop) {
   if (!fromPop) pushScreen({ screen: 'paywall', n });
   if (!payLocked(n)) return fromPop ? history.back() : startDay(n, true); // 구독한 뒤 뒤로 오면 이 안내는 건너뛴다 (수업을 저절로 시작하지 않음)
   const day = days[n - 1];
-  const left = days.length - PAY_FREE_DAYS;
+  // v131: 안내는 실제 잠금이 시작되는 일차 기준 (끝낸 일차는 잠그지 않으므로 8일차를 끝냈으면 9일차부터)
+  const first = payFirstLocked() || n;
+  const left = payLockedLeft();
+  const doneAfter = days.some((x) => x.n > PAY_FREE_DAYS && isDone(x.n));
   render(
     h('div', { class: 'topbar' },
       h('button', { class: 'close', 'aria-label': '뒤로', onclick: () => history.back() }, '‹'),
       h('b', { class: 'screen-title' }, '구독')),
     h('section', { class: 'pay-head' },
       h('div', { class: 'pay-kicker' }, `${n}일차 · ${day ? day.title : ''}`),
-      h('h1', { class: 'pay-title' }, `${PAY_FREE_DAYS + 1}일차부터는 구독하면 열려요`),
-      h('p', { class: 'pay-sub-text' }, `1~${PAY_FREE_DAYS}일차는 무료예요. 남은 ${left}일(${PAY_FREE_DAYS + 1}~${days.length}일차)은 구독하면 이어서 할 수 있어요.`)),
+      payTitle(`${first}일차부터는 구독하면 열려요`),
+      h('p', { class: 'pay-sub-text' }, `1~${PAY_FREE_DAYS}일차는 무료예요. 남은 ${left}일(${first}~${days.length}일차)은 구독하면 이어서 할 수 있어요.${doneAfter ? ' 이미 끝낸 일차는 그대로 열려 있어요.' : ''}`)),
     payPriceLine(),
     h('ul', { class: 'pay-keep' },
       h('li', {}, h('b', {}, '구독 안 해도 계속 쓸 수 있어요 '), `복습 · 단어장 · 가나표 · 학습 기록 · 1~${PAY_FREE_DAYS}일차 다시 하기 · 통과 테스트`),
@@ -3531,18 +3549,28 @@ function renderSubscribe(fromPop) {
   if (!fromPop) pushScreen({ screen: 'subscribe' });
   const sub = paySub();
   const viaTester = payTesterFull();
+  const testerEnded = !viaTester && (testerOn() || payTesterSim()); // 참가 중이지만 끝나는 날이 지남 → 무료 상태
   const toggle = () => {
     if (sessionStorage.getItem(PAY_SUB_SS) === '1') sessionStorage.removeItem(PAY_SUB_SS); else sessionStorage.setItem(PAY_SUB_SS, '1');
     toast(paySub() ? '샘플: 구독한 상태예요. 잠금과 광고 자리가 사라져요' : '샘플: 무료 상태로 돌아왔어요');
     renderSubscribe(true);
   };
+  // v131: 테스트 참가자 미리보기 (참가 코드·기록 전송 없이 화면만). 주소 ?pay&paytester 또는 아래 버튼
+  const testerToggle = () => {
+    if (payTesterSim()) sessionStorage.removeItem(PAY_TESTER_SS); else sessionStorage.setItem(PAY_TESTER_SS, '1');
+    toast(payTesterSim() ? '샘플: 테스트 참가자 화면이에요 (참가 코드·기록 전송 없음)' : '샘플: 테스트 참가자 미리보기를 껐어요');
+    renderSubscribe(true);
+  };
+  const kicker = viaTester ? `테스트 참가 중 · ${payTesterEndText()}까지 전부 열림`
+    : testerEnded ? `테스트 참가 중 · ${payTesterEndText()}에 전부 열림이 끝났어요`
+      : sub ? '구독 중 (샘플)' : null;
   render(
     h('div', { class: 'topbar' },
       h('button', { class: 'close', 'aria-label': '뒤로', onclick: () => history.back() }, '‹'),
       h('b', { class: 'screen-title' }, '구독')),
     h('section', { class: 'pay-head' },
-      sub ? h('div', { class: 'pay-kicker' }, h('span', { class: 'pay-tag' }, viaTester ? `테스트 참가 중 · ${payTesterEndText()}까지 전부 열림` : '구독 중 (샘플)')) : null,
-      h('h1', { class: 'pay-title' }, '30일 과정부터 N1까지, 구독 하나'),
+      kicker ? h('div', { class: 'pay-kicker' }, h('span', { class: 'pay-tag' }, kicker)) : null,
+      payTitle('30일 과정부터 N1까지, 구독 하나'),
       h('p', { class: 'pay-sub-text' }, '레벨마다 따로 사지 않아요. 지금 있는 30일 과정과, 준비 중인 N5·N4·N3·N2·N1이 열리면 모두 같은 구독에 들어가요.')),
     payPriceLine(),
     h('p', { class: 'pay-year' }, h('b', {}, '연간 결제 '), h('span', { class: 'muted' }, '가격 정하는 중이에요')),
@@ -3555,27 +3583,31 @@ function renderSubscribe(fromPop) {
         h('tr', {}, h('th', {}, '복습·단어장·가나표·학습 기록'), h('td', {}, '계속 써요'), h('td', {}, '계속 써요')),
         h('tr', {}, h('th', {}, '광고'), h('td', {}, `수업 끝나고 넘어갈 때만, 하루 ${PAY_AD_MAX}번까지`), h('td', {}, '없음')))),
     h('button', { class: 'btn big', disabled: true }, sub ? '전부 열려 있어요' : `월 ${won(PAY_PRICE.launch)}으로 구독하기`),
-    h('p', { class: 'small muted' }, '샘플이라 결제는 연결하지 않았어요. 아래 버튼으로 구독한 상태를 미리 볼 수 있어요.'),
-    viaTester ? null : h('button', { class: 'btn secondary', onclick: toggle }, sub ? '샘플: 무료 상태로 돌아가기' : '샘플: 구독한 상태로 보기'));
+    h('p', { class: 'small muted' }, '샘플이라 결제는 연결하지 않았어요. 아래 버튼으로 구독한 상태와 테스트 참가자 화면을 미리 볼 수 있어요.'),
+    viaTester ? null : h('button', { class: 'btn secondary', onclick: toggle }, sessionStorage.getItem(PAY_SUB_SS) === '1' ? '샘플: 무료 상태로 돌아가기' : '샘플: 구독한 상태로 보기'),
+    testerOn() ? null : h('button', { class: 'btn secondary', onclick: testerToggle }, payTesterSim() ? '샘플: 테스트 참가자 미리보기 끄기' : '샘플: 테스트 참가자로 보기'));
 }
 
 // [단계] 목록 카드 안 한 줄: 레벨별 무료 맛보기와 잠금. 준비 중인 레벨은 '열리면 구독에 포함'으로 (없는 콘텐츠를 여는 것처럼 읽히지 않게)
 function payStageLine(s) {
   const ready = s.status === 'ready' && s.courses.length > 0;
-  if (!ready) return h('div', { class: 'pay-line' }, '준비 중 · 열리면 구독에 포함돼요', paySub() ? null : ' · 첫 단원 몇 개는 테스트 없이 무료 맛보기');
+  if (!ready) return h('div', { class: 'pay-line' }, '열리면 구독에 포함돼요', paySub() ? null : ' · 첫 단원 몇 개는 테스트 없이 무료 맛보기'); // v131: '준비 중'은 카드 위에 이미 있어 한 번만
   if (paySub()) return h('div', { class: 'pay-line' }, h('span', { class: 'pay-tag' }, '전부 열림'), ` 1~${days.length}일차 · 통과 테스트 무료`);
-  return h('div', { class: 'pay-line' }, h('span', { class: 'pay-tag' }, '무료'), ` 1~${PAY_FREE_DAYS}일차 · 통과 테스트  `, h('span', { class: 'pay-tag lock' }, '구독'), ` ${PAY_FREE_DAYS + 1}~${days.length}일차`);
+  const first = payFirstLocked(); // v131: 실제 잠금 시작 일차 기준 (끝낸 일차는 잠그지 않음)
+  return h('div', { class: 'pay-line' }, h('span', { class: 'pay-tag' }, '무료'), ` 1~${PAY_FREE_DAYS}일차 · 통과 테스트  `,
+    first ? h('span', { class: 'pay-tag lock' }, '구독') : null, first ? ` ${first}~${days.length}일차 중 안 끝낸 일차` : null);
 }
 
 // 수업 완료 화면 아래 버튼(다음 일차 · 진도판으로)을 누를 때 광고 자리를 한 번 보여 준다. 무료 사용자만, 하루 PAY_AD_MAX번까지
 const payAdCount = () => { try { const o = JSON.parse(sessionStorage.getItem(PAY_AD_SS)) || {}; return o.d === studyDate() ? o.n : 0; } catch (_) { return 0; } };
 function payAdHook(actions, day) {
   if (!PAY || paySub() || !actions) return;
-  if (day && day.n === PAY_FREE_DAYS) {
+  const first = payFirstLocked(); // v131: 실제 잠금 시작 일차 기준
+  if (day && day.n === PAY_FREE_DAYS && first) {
     // 7일차 완료: 다음 일차는 잠금이라 광고 대신 안내 한 줄
     actions.parentNode.insertBefore(h('section', { class: 'banner pay-banner' },
-      h('div', {}, h('b', {}, `${PAY_FREE_DAYS}일 무료 과정을 끝냈어요`), h('div', { class: 'small muted' }, `${PAY_FREE_DAYS + 1}일차부터는 구독하면 이어서 할 수 있어요.`)),
-      h('button', { class: 'btn', onclick: () => renderPaywall(PAY_FREE_DAYS + 1) }, '안내 보기')), actions);
+      h('div', {}, h('b', {}, `${PAY_FREE_DAYS}일 무료 과정을 끝냈어요`), h('div', { class: 'small muted' }, `${first}일차부터는 구독하면 이어서 할 수 있어요.`)),
+      h('button', { class: 'btn', onclick: () => renderPaywall(first) }, '안내 보기')), actions);
   }
   let pass = false;
   actions.addEventListener('click', (e) => {

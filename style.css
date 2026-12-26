@@ -1694,3 +1694,6 @@ body .step > .step > .pool.c1:has(> :nth-child(6)) .tile { min-height: 46px; } /
 .pay-price-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 4px 0 2px; }
 .pay-price .pay-list { font-size: 13px; }
 .pay-year { margin: 0 0 6px; font-size: 14px; }
+/* v131: 붓글씨 제목 안 숫자·영문은 명조로, 글자 사이를 조금 띄운다 (겹침 방지) */
+.pay-title { letter-spacing: .02em; }
+.pay-title .pay-num { font-family: var(--mincho); font-weight: 800; font-size: .86em; letter-spacing: 0; margin: 0 .08em; }
