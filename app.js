@@ -61,7 +61,7 @@ let cacheBust = 0; // 재시도할 때 저장본(캐시)을 건너뛰고 서버�
 
 // 앱 버전 — sw.js의 CACHE 번호와 같아야 한다 (배포할 때 둘 다 올림, 검사기가 비교). 홈 맨 아래에 보여 줘서
 // 휴대폰이 지금 어느 버전으로 돌고 있는지 확인할 수 있게 한다 (2026-12-20)
-const APP_VERSION = 'v129';
+const APP_VERSION = 'v130';
 // 맛보기 전용 페이지 (P1-1, 2026-12-20 확정, 30일 전체): 맛보기(taster)가 있는 일차는
 //  수업 마지막 단계 → (완료 기록 저장) → 맛보기 페이지 → "결과 보기" → 완료 화면. 맛보기는 점수·복습·진행 숫자와 무관
 const tasterPaged = (day) => !!day && !!day.taster;
@@ -95,7 +95,7 @@ const PAY_PRICE = { list: 6900, launch: 3900 }; // 정상가·출시 할인 (월
 const PAY_AD_MAX = 2; // 완료 화면에서 넘어갈 때 광고 자리: 하루 최대 2회 (2026-12-27 확정)
 // 테스터(참가 코드로 테스트에 동의한 사람)는 잠금·광고 없이 전부 (12-27 A안). 테스트가 끝나는 날이 지나면 저절로 끝난다.
 // ※ 유료 출시 뒤에는 서버에서 확인하는 방식으로 바꿔야 한다 (앱 파일이 공개라 앱 안 확인은 우회할 수 있음)
-const PAY_TESTER_END = '2027-01-31'; // 테스트 끝나는 날 (이날까지 열림). 사용자 확인 필요
+const PAY_TESTER_END = '2027-01-12'; // 테스트 끝나는 날 (이날까지 열림). 2026-12-27 사용자 지정 '우선 1월 12일'
 const payTesterFull = () => PAY && testerOn() && localYmd() <= PAY_TESTER_END;
 const payTesterEndText = () => { const [, m, d] = PAY_TESTER_END.split('-').map(Number); return `${m}월 ${d}일`; };
 const PAY_SUB_SS = STORE_PREFIX + 'ja:paysub';
